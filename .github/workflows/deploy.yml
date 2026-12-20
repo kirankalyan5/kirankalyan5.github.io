@@ -1,0 +1,80 @@
+# Builds the site as static files and publishes them to GitHub Pages.
+#
+# Before the first run: in the repository settings, open Pages and set
+# "Build and deployment" > "Source" to "GitHub Actions".
+#
+# A pull request to main runs the build only, as a check.
+# A push to main runs the build and then publishes the site.
+# The first day of each month does the same as a push. The pages count the
+# years of work in the browser, but the resume, the link picture, the page
+# descriptions and the markdown copies hold the count from the build.
+
+name: Build and deploy the site
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
+    schedule:
+        - cron: '5 0 1 * *'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: pages-${{ github.ref }}
+    cancel-in-progress: false
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Install the dependencies
+              run: npm ci
+
+            - name: Check the source for forbidden patterns
+              run: npm run guard && npm run test:guard
+
+            - name: Check the types
+              run: npm run typecheck
+
+            # The resume and the link picture hold the count of years. If Chrome
+            # does not run here, the build goes on with the files in the repository.
+            - name: Refresh the resume and the link picture
+              continue-on-error: true
+              run: npm run resume && npm run share-image
+
+            - name: Build the static site
+              run: npm run build
+
+            - name: Check the built site
+              run: npm run check
+
+            - name: Keep the built site for the deploy job
+              if: github.event_name != 'pull_request'
+              uses: actions/upload-pages-artifact@v5
+              with:
+                  path: out
+
+    deploy:
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - id: deployment
+              uses: actions/deploy-pages@v5

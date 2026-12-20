@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# Runs before every push: the tests of the guard, the build, then the check of the built site.
+# Skip it with --no-verify only when the hook itself is wrong. CI runs the same checks.
+
+if [ ! -x node_modules/.bin/next ]; then
+  echo "pre-push: dependencies are not installed. Run: npm install" >&2
+  exit 1
+fi
+
+echo "pre-push: tests of the guard"
+node --test scripts/guard/rules.test.mjs || exit 1
+
+echo "pre-push: build"
+node_modules/.bin/next build || exit 1
+
+echo "pre-push: check of the built site"
+node scripts/check-site.mjs || exit 1
