@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Runs before every commit. The commit fails unless the staged changes pass:
+# forbidden patterns, then the type check.
+# Skip it with --no-verify only when the hook itself is wrong, and say why in the commit.
+# CI repeats the checks.
+
+if [ ! -x node_modules/.bin/tsc ]; then
+  echo "pre-commit: dependencies are not installed. Run: npm install" >&2
+  exit 1
+fi
+
+echo "pre-commit: forbidden patterns"
+node scripts/guard/check-staged.mjs || exit 1
+
+echo "pre-commit: type check"
+node_modules/.bin/tsc --noEmit || exit 1

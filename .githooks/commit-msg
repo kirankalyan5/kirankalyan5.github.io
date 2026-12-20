@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Checks the commit message. See docs/CONVENTIONS.md, "Commits and pull requests".
+node scripts/guard/check-commit-msg.mjs "$1"
